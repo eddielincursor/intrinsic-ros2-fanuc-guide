@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intrinsic × ROS 2 × FANUC ER-4iA 控制與通訊解說</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dde2ea;
+  --blue:#2563eb; --blue-bg:#e8efff;
+  --green:#0f9d58; --green-bg:#e3f5ea;
+  --amber:#b7791f; --amber-bg:#fdf3dc;
+  --red:#c53030; --red-bg:#fde8e8;
+  --purple:#6b46c1; --purple-bg:#efe9fb;
+  --mono:"Cascadia Code",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Segoe UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.75;font-size:16px}
+header.hero{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:48px 24px 40px}
+header.hero .wrap{max-width:1100px;margin:0 auto}
+header.hero h1{margin:0 0 8px;font-size:2rem;line-height:1.3}
+header.hero p{margin:0;color:#cbd5e1;max-width:820px}
+.chips{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:999px;font-size:.85rem}
+.layout{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:230px 1fr;gap:28px;padding:28px 24px 80px}
+nav.toc{position:sticky;top:16px;align-self:start;font-size:.9rem}
+nav.toc b{display:block;margin-bottom:6px;color:var(--muted);font-size:.8rem;letter-spacing:.05em}
+nav.toc a{display:block;padding:5px 10px;color:var(--ink);text-decoration:none;border-left:3px solid transparent;border-radius:0 6px 6px 0}
+nav.toc a:hover{background:#eef2f8}
+nav.toc a.active{border-left-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:600}
+main section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px 32px;margin-bottom:24px}
+h2{margin:0 0 4px;font-size:1.45rem}
+h2 .num{color:var(--blue);margin-right:8px}
+.lead{color:var(--muted);margin:0 0 18px}
+h3{font-size:1.1rem;margin:26px 0 8px}
+code{font-family:var(--mono);background:#f0f2f6;padding:1px 6px;border-radius:4px;font-size:.88em}
+pre{font-family:var(--mono);background:#0f172a;color:#e2e8f0;padding:16px 18px;border-radius:10px;overflow:auto;font-size:.85rem;line-height:1.6}
+pre .c{color:#7c8aa5} pre .k{color:#93c5fd} pre .s{color:#86efac}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.93rem}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f1f4f9}
+.callout{border-radius:10px;padding:12px 16px;margin:14px 0;border-left:4px solid}
+.callout.info{background:var(--blue-bg);border-color:var(--blue)}
+.callout.ok{background:var(--green-bg);border-color:var(--green)}
+.callout.warn{background:var(--amber-bg);border-color:var(--amber)}
+.callout.danger{background:var(--red-bg);border-color:var(--red)}
+.callout b:first-child{display:block;margin-bottom:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fbfcfe}
+.card h4{margin:0 0 6px}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:999px;margin-right:4px;font-weight:600}
+.tag.rt{background:var(--red-bg);color:var(--red)}
+.tag.nrt{background:var(--green-bg);color:var(--green)}
+.tag.ros{background:var(--purple-bg);color:var(--purple)}
+.tag.fanuc{background:var(--amber-bg);color:var(--amber)}
+.tag.intr{background:var(--blue-bg);color:var(--blue)}
+/* architecture diagram */
+.diagram{width:100%;height:auto;display:block;margin:8px 0}
+.diagram .box{cursor:pointer;transition:filter .15s}
+.diagram .box:hover{filter:brightness(.95)}
+.diagram .box.sel rect{stroke-width:3}
+.diagram text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif}
+#detail{min-height:110px}
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:8px 8px 0 0;padding:7px 14px;cursor:pointer;font:inherit;font-size:.9rem}
+.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tabpanel{border:1px solid var(--line);border-radius:0 10px 10px 10px;padding:16px 18px;background:#fbfcfe}
+/* path stepper */
+.stepper{display:flex;flex-direction:column;gap:0}
+.step{display:grid;grid-template-columns:40px 1fr;gap:12px;opacity:.45;transition:opacity .25s}
+.step.on{opacity:1}
+.step .dot{width:32px;height:32px;border-radius:50%;background:var(--line);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;margin-top:4px}
+.step.on .dot{background:var(--blue)}
+.step .body{padding:4px 0 16px;border-left:2px dashed var(--line);margin-left:-37px;padding-left:37px}
+.step:last-child .body{border-left-color:transparent}
+.ctrl{display:flex;gap:8px;margin:10px 0 16px;align-items:center}
+.ctrl button{font:inherit;border:1px solid var(--blue);background:#fff;color:var(--blue);padding:5px 14px;border-radius:8px;cursor:pointer}
+.ctrl button.primary{background:var(--blue);color:#fff}
+/* cycle animation */
+#cycleSvg .pkt{transition:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:#fbfcfe}
+details summary{cursor:pointer;font-weight:600}
+.checklist label{display:block;padding:4px 0}
+.progress{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin:6px 0 12px}
+.progress div{height:100%;background:var(--green);width:0;transition:width .2s}
+footer{color:var(--muted);font-size:.85rem;text-align:center;padding:20px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav.toc{position:static}.grid2{grid-template-columns:1fr}main section{padding:20px}}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="wrap">
+  <h1>Intrinsic 如何透過 ROS 2 控制 FANUC 手臂並進行通訊</h1>
+  <p>從 Flowstate 的流程編排，到 FANUC R-30iB Plus 控制器上每個週期都在跑的 Stream Motion 封包：一層一層拆開看，指令是怎麼送到 ER-4iA 的，ROS 2 又放在哪一層。</p>
+  <div class="chips">
+    <span class="chip">Intrinsic Flowstate</span><span class="chip">ROS 2（rmw_zenoh）</span>
+    <span class="chip">FANUC ER-4iA</span><span class="chip">R-30iB Plus 控制器</span><span class="chip">S636 External Control Package</span>
+  </div>
+</div></header>
+
+<div class="layout">
+<nav class="toc" id="toc">
+  <b>目錄</b>
+  <a href="#s1">1. 先講結論</a>
+  <a href="#s2">2. 設備與軟體選項</a>
+  <a href="#s3">3. 整體架構圖</a>
+  <a href="#s4">4. 指令的完整路徑</a>
+  <a href="#s5">5. Stream Motion 即時迴圈</a>
+  <a href="#s6">6. ROS 2 怎麼接進來</a>
+  <a href="#s7">7. 兩條路線比較</a>
+  <a href="#s8">8. 網路與設定</a>
+  <a href="#s9">9. 上線檢查清單</a>
+  <a href="#s10">10. 常見問題排除</a>
+  <a href="#s11">11. 名詞表與參考資料</a>
+</nav>
+
+<main>
+
+<!-- 1 -->
+<section id="s1">
+<h2><span class="num">1</span>先講結論</h2>
+<p class="lead">最容易搞混的一點：在 Intrinsic 的架構裡，ROS 2 不在「直接讓馬達轉動」的那條即時迴路上。</p>
+<div class="grid2">
+  <div class="card">
+    <h4><span class="tag intr">Intrinsic</span>誰在控制手臂？</h4>
+    <p>Intrinsic 自己的即時控制框架 <b>ICON</b>，加上 <b>FANUC 硬體模組（Hardware Module）</b>。硬體模組用 FANUC 的 <b>Stream Motion（J519）</b>協定，每個控制週期透過 UDP 把關節目標位置送到 R-30iB Plus。</p>
+  </div>
+  <div class="card">
+    <h4><span class="tag ros">ROS 2</span>那 ROS 2 的角色是什麼？</h4>
+    <p>Intrinsic 內部的 Pub/Sub 建在 <b>Zenoh</b> 上，而 ROS 2 可以用 <b>rmw_zenoh</b> 當中介軟體，所以 ROS 2 節點能直接和 Flowstate 的服務、技能（Skill）互通：交換 topic、service、action。適合放視覺、規劃、感測器、外部系統整合等「非即時」功能。</p>
+  </div>
+</div>
+<div class="callout info"><b>一句話總結</b>
+Flowstate 流程 → Skill → ICON 即時控制 → FANUC 硬體模組 → <b>UDP Stream Motion</b> → R-30iB Plus 伺服 → ER-4iA。ROS 2 經由 <b>Zenoh</b> 掛在 Skill/Service 這一層旁邊，提供資料與決策，不直接驅動伺服。</div>
+<div class="callout warn"><b>另一條路線</b>
+S636 也正好是 FANUC 官方 ROS 2 Driver（<code>fanuc_driver</code>，基於 ros2_control）需要的選項。也就是說同一台控制器，也可以完全不經過 Intrinsic，直接被「純 ROS 2 + MoveIt」控制。第 7 節會比較兩條路線。</div>
+</section>
+
+<!-- 2 -->
+<section id="s2">
+<h2><span class="num">2</span>設備與軟體選項</h2>
+<p class="lead">每個元件負責什麼。</p>
+<table>
+<tr><th>元件</th><th>角色</th><th>重點</th></tr>
+<tr><td><b>FANUC ER-4iA</b></td><td>機械手臂本體</td><td>小型 6 軸機器人（約 4 kg 負載），自己不做運算，所有運動都由控制器驅動。</td></tr>
+<tr><td><b>R-30iB Plus</b></td><td>機器人控制器</td><td>負責伺服、安全（DCS）、TP 程式。外部控制必須透過它的選項軟體；ROS 2 Driver 要求系統版本 <b>V9.40P/81 以上</b>。</td></tr>
+<tr><td><b>S636 External Control Package</b></td><td>外部控制選項包</td><td>內含 <b>J519 Stream Motion</b>（即時串流運動）＋ <b>R912 Remote Motion Interface（RMI）</b>（非即時指令/狀態）。</td></tr>
+<tr><td>R650 / R651</td><td>地區標準設定</td><td>Intrinsic 文件要求必須具備 R650（北美）或 R651（歐洲，通常已內含）其中之一，才能透過 Flowstate 正確控制。請向代理商確認你的控制器裝的是哪一個。</td></tr>
+<tr><td><b>Intrinsic 工作站電腦（IPC）</b></td><td>現場邊緣運算主機</td><td>跑 Flowstate 的執行環境：Executive、Skill、Service、ICON 即時控制、硬體模組。透過網路連到控制器。</td></tr>
+<tr><td><b>Flowstate（瀏覽器）</b></td><td>開發/操作介面</td><td>建立 Solution、拖拉流程（行為樹）、設定資產，部署到 IPC 上執行。</td></tr>
+</table>
+<div class="callout ok"><b>S636 和兩條路線的關係</b>
+Intrinsic 路線主要用到 <b>J519</b>；FANUC 官方 ROS 2 Driver 需要 <b>J519 + R912</b>。S636 兩者都有，所以這台控制器兩條路線都能用。</div>
+</section>
+
+<!-- 3 -->
+<section id="s3">
+<h2><span class="num">3</span>整體架構圖</h2>
+<p class="lead">點擊任一方塊，下方會顯示它的說明。紅色線＝即時（每個週期），綠色線＝非即時，紫色線＝ROS 2 / Zenoh。</p>
+
+<svg class="diagram" id="arch" viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="#c53030"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="#0f9d58"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="#6b46c1"/></marker>
+  </defs>
+
+  <!-- zones -->
+  <rect x="10" y="10" width="980" height="80" rx="12" fill="#eef4ff" stroke="#bcd0f7"/>
+  <text x="24" y="32" font-size="13" fill="#2563eb" font-weight="700">雲端 / 瀏覽器</text>
+  <rect x="10" y="105" width="700" height="345" rx="12" fill="#f5f7fb" stroke="#cfd7e4"/>
+  <text x="24" y="127" font-size="13" fill="#334155" font-weight="700">Intrinsic 工作站電腦（IPC，Linux）</text>
+  <rect x="725" y="105" width="265" height="345" rx="12" fill="#f6f1fd" stroke="#d6c6f3"/>
+  <text x="739" y="127" font-size="13" fill="#6b46c1" font-weight="700">ROS 2 世界（同一台或另一台電腦）</text>
+  <rect x="10" y="470" width="980" height="140" rx="12" fill="#fff8e8" stroke="#f0d9a0"/>
+  <text x="24" y="492" font-size="13" fill="#b7791f" font-weight="700">FANUC 現場設備</text>
+
+  <!-- boxes -->
+  <g class="box" data-k="flowstate"><rect x="300" y="38" width="400" height="44" rx="8" fill="#fff" stroke="#2563eb"/><text x="500" y="65" text-anchor="middle" font-size="15" font-weight="600">Flowstate 編輯器（Solution / 流程 / 資產）</text></g>
+
+  <g class="box" data-k="executive"><rect x="40" y="145" width="200" height="56" rx="8" fill="#fff" stroke="#2563eb"/><text x="140" y="170" text-anchor="middle" font-size="14" font-weight="600">Executive</text><text x="140" y="190" text-anchor="middle" font-size="12" fill="#5b6475">執行行為樹</text></g>
+  <g class="box" data-k="skill"><rect x="270" y="145" width="200" height="56" rx="8" fill="#fff" stroke="#2563eb"/><text x="370" y="170" text-anchor="middle" font-size="14" font-weight="600">Skills（技能）</text><text x="370" y="190" text-anchor="middle" font-size="12" fill="#5b6475">move_robot、夾取…</text></g>
+  <g class="box" data-k="service"><rect x="500" y="145" width="190" height="56" rx="8" fill="#fff" stroke="#2563eb"/><text x="595" y="170" text-anchor="middle" font-size="14" font-weight="600">Services（服務）</text><text x="595" y="190" text-anchor="middle" font-size="12" fill="#5b6475">長駐程式、相機…</text></g>
+
+  <g class="box" data-k="zenoh"><rect x="40" y="225" width="650" height="38" rx="8" fill="#efe9fb" stroke="#6b46c1"/><text x="365" y="249" text-anchor="middle" font-size="14" font-weight="600" fill="#6b46c1">Intrinsic Pub/Sub ＝ Zenoh（gRPC 用於 API 呼叫）</text></g>
+
+  <g class="box" data-k="icon"><rect x="40" y="290" width="300" height="60" rx="8" fill="#fff" stroke="#c53030"/><text x="190" y="316" text-anchor="middle" font-size="14" font-weight="600">ICON 即時控制服務</text><text x="190" y="336" text-anchor="middle" font-size="12" fill="#5b6475">軌跡生成、碰撞/限制檢查、控制迴圈</text></g>
+  <g class="box" data-k="hwm"><rect x="40" y="372" width="300" height="60" rx="8" fill="#fff" stroke="#c53030"/><text x="190" y="398" text-anchor="middle" font-size="14" font-weight="600">FANUC 硬體模組（HWM）</text><text x="190" y="418" text-anchor="middle" font-size="12" fill="#5b6475">FanucConfig：控制器 IP、負載、IO</text></g>
+  <g class="box" data-k="world"><rect x="380" y="290" width="310" height="60" rx="8" fill="#fff" stroke="#0f9d58"/><text x="535" y="316" text-anchor="middle" font-size="14" font-weight="600">World / Geometry / Motion Planner</text><text x="535" y="336" text-anchor="middle" font-size="12" fill="#5b6475">場景模型、運動規劃</text></g>
+  <g class="box" data-k="bridge"><rect x="380" y="372" width="310" height="60" rx="8" fill="#fff" stroke="#6b46c1"/><text x="535" y="398" text-anchor="middle" font-size="14" font-weight="600">Flowstate–ROS Bridge</text><text x="535" y="418" text-anchor="middle" font-size="12" fill="#5b6475">雙向轉接 topic / service / action</text></g>
+
+  <g class="box" data-k="rosnode"><rect x="745" y="145" width="225" height="70" rx="8" fill="#fff" stroke="#6b46c1"/><text x="857" y="172" text-anchor="middle" font-size="14" font-weight="600">你的 ROS 2 節點</text><text x="857" y="194" text-anchor="middle" font-size="12" fill="#5b6475">視覺、AI、感測器…</text></g>
+  <g class="box" data-k="rmw"><rect x="745" y="240" width="225" height="56" rx="8" fill="#efe9fb" stroke="#6b46c1"/><text x="857" y="264" text-anchor="middle" font-size="14" font-weight="600" fill="#6b46c1">rmw_zenoh_cpp</text><text x="857" y="284" text-anchor="middle" font-size="12" fill="#5b6475">RMW_IMPLEMENTATION</text></g>
+  <g class="box" data-k="rostools"><rect x="745" y="320" width="225" height="56" rx="8" fill="#fff" stroke="#6b46c1"/><text x="857" y="344" text-anchor="middle" font-size="14" font-weight="600">ros2 CLI / RViz</text><text x="857" y="364" text-anchor="middle" font-size="12" fill="#5b6475">觀察、除錯</text></g>
+
+  <g class="box" data-k="r30ib"><rect x="40" y="510" width="420" height="80" rx="8" fill="#fff" stroke="#b7791f"/><text x="250" y="538" text-anchor="middle" font-size="15" font-weight="600">R-30iB Plus 控制器</text><text x="250" y="560" text-anchor="middle" font-size="12" fill="#5b6475">J519 Stream Motion ／ R912 RMI ／ DCS 安全</text><text x="250" y="578" text-anchor="middle" font-size="12" fill="#5b6475">TP 程式 IBGN start → IBGN end</text></g>
+  <g class="box" data-k="er4ia"><rect x="560" y="510" width="230" height="80" rx="8" fill="#fff" stroke="#b7791f"/><text x="675" y="545" text-anchor="middle" font-size="15" font-weight="600">ER-4iA 手臂</text><text x="675" y="567" text-anchor="middle" font-size="12" fill="#5b6475">6 軸伺服馬達、編碼器</text></g>
+  <g class="box" data-k="tp"><rect x="820" y="510" width="150" height="80" rx="8" fill="#fff" stroke="#b7791f"/><text x="895" y="545" text-anchor="middle" font-size="14" font-weight="600">教導盒 TP</text><text x="895" y="567" text-anchor="middle" font-size="12" fill="#5b6475">啟動/模式/急停</text></g>
+
+  <!-- arrows -->
+  <path d="M500,82 L500,96 L140,96 L140,143" stroke="#0f9d58" stroke-width="2" fill="none" marker-end="url(#aG)"/>
+  <path d="M240,173 L268,173" stroke="#0f9d58" stroke-width="2" marker-end="url(#aG)"/>
+  <path d="M370,201 L370,223" stroke="#6b46c1" stroke-width="2" marker-end="url(#aP)"/>
+  <path d="M595,201 L595,223" stroke="#6b46c1" stroke-width="2" marker-end="url(#aP)"/>
+  <path d="M190,263 L190,288" stroke="#0f9d58" stroke-width="2" marker-end="url(#aG)"/>
+  <path d="M535,263 L535,288" stroke="#0f9d58" stroke-width="2" marker-end="url(#aG)"/>
+  <path d="M190,350 L190,370" stroke="#c53030" stroke-width="3" marker-end="url(#aR)" marker-start="url(#aR)"/>
+  <path d="M190,432 L190,508" stroke="#c53030" stroke-width="3" marker-end="url(#aR)" marker-start="url(#aR)"/>
+  <text x="200" y="465" font-size="12" fill="#c53030" font-weight="700">UDP Stream Motion（每週期）</text>
+  <path d="M460,550 L558,550" stroke="#c53030" stroke-width="3" marker-end="url(#aR)"/>
+  <path d="M690,402 L720,402 L720,268 L743,268" stroke="#6b46c1" stroke-width="2" fill="none" marker-end="url(#aP)" marker-start="url(#aP)"/>
+  <path d="M690,244 L716,244 L716,262" stroke="#6b46c1" stroke-width="2" fill="none"/>
+  <path d="M857,215 L857,238" stroke="#6b46c1" stroke-width="2" marker-end="url(#aP)" marker-start="url(#aP)"/>
+  <path d="M857,296 L857,318" stroke="#6b46c1" stroke-width="2" marker-end="url(#aP)" marker-start="url(#aP)"/>
+  <path d="M820,550 L792,550" stroke="#b7791f" stroke-width="2" stroke-dasharray="4 3"/>
+</svg>
+<div class="legend">
+  <span style="--c:#c53030">即時控制（ms 級，不能漏）</span>
+  <span style="--c:#0f9d58">非即時呼叫（gRPC/API）</span>
+  <span style="--c:#6b46c1">Zenoh / ROS 2 通訊</span>
+  <span style="--c:#b7791f">FANUC 內部</span>
+</div>
+<div class="callout info" id="detail"><b>點擊上方方塊</b>這裡會顯示該元件的說明。</div>
+</section>
+
+<!-- 4 -->
+<section id="s4">
+<h2><span class="num">4</span>一個「移動手臂」指令的完整路徑</h2>
+<p class="lead">以 Flowstate 流程裡一個 <code>move_robot</code> 動作為例，按「下一步」逐步看資料往下傳的過程。</p>
+<div class="ctrl">
+  <button id="pPrev">◀ 上一步</button>
+  <button id="pNext" class="primary">下一步 ▶</button>
+  <button id="pAll">全部展開</button>
+  <span id="pIdx" style="color:var(--muted);font-size:.9rem"></span>
+</div>
+<div class="stepper" id="path">
+  <div class="step"><div class="dot">1</div><div class="body"><b>Flowstate：設計流程</b><br>在瀏覽器中把「移動到取料點 → 夾取 → 移動到放料點」拖成行為樹（Behavior Tree），並指定目標姿態、速度。按下 Deploy/Start 後，流程被送到工作站 IPC。</div></div>
+  <div class="step"><div class="dot">2</div><div class="body"><b>Executive：執行行為樹</b><br>Executive 走訪行為樹節點，輪到 <code>move_robot</code> 時，透過 <b>gRPC</b> 呼叫對應的 Skill 服務，並傳入參數（目標姿態、限制、要控制的機器人資源名稱）。</div></div>
+  <div class="step"><div class="dot">3</div><div class="body"><b>Skill：決定要怎麼動</b><br>Skill 向 World/Geometry 服務取得場景模型，呼叫運動規劃產生一條無碰撞路徑；如果需要外部資料（例如 ROS 2 視覺節點算出的物件位置），可以在這一步經由 Zenoh 讀取 ROS topic 或呼叫 ROS service/action。</div></div>
+  <div class="step"><div class="dot">4</div><div class="body"><b>ICON：轉成即時軌跡</b><br>Skill 開一個 ICON session，把路徑交給 ICON。ICON 在即時迴圈中做軌跡內插、速度/加速度/jerk 限制，並且每個週期計算一組新的關節目標位置。<span class="tag rt">即時</span></div></div>
+  <div class="step"><div class="dot">5</div><div class="body"><b>FANUC 硬體模組：協定轉換</b><br>硬體模組把 ICON 每週期的關節目標包成 <b>Stream Motion 命令封包</b>，透過 UDP 送給 R-30iB Plus；同時接收控制器回傳的狀態封包（實際關節角、狀態位元），回填給 ICON。<span class="tag rt">即時</span></div></div>
+  <div class="step"><div class="dot">6</div><div class="body"><b>R-30iB Plus：驗證並驅動伺服</b><br>控制器上的 TP 程式停在 <code>IBGN start</code> 等待串流。收到命令後，控制器檢查限制（速度、加速度、DCS 安全區域），再把目標交給伺服迴路。違反限制會直接報警停機。<span class="tag fanuc">FANUC</span></div></div>
+  <div class="step"><div class="dot">7</div><div class="body"><b>ER-4iA：動起來，並回報</b><br>伺服馬達跟隨目標位置，編碼器讀數隨下一個狀態封包回到 IPC。Skill 判斷到達目標後結束，Executive 繼續下一個節點；Flowstate 介面同步顯示 3D 動畫與狀態。</div></div>
+</div>
+</section>
+
+<!-- 5 -->
+<section id="s5">
+<h2><span class="num">5</span>Stream Motion（J519）即時迴圈</h2>
+<p class="lead">這是整套系統裡唯一真正「即時」的通訊，也是最常出問題的地方。</p>
+
+<svg id="cycleSvg" class="diagram" viewBox="0 0 1000 230" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="20" width="200" height="190" rx="10" fill="#eef4ff" stroke="#2563eb"/>
+  <text x="120" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#2563eb">IPC</text>
+  <text x="120" y="72" text-anchor="middle" font-size="12" fill="#5b6475">ICON + FANUC HWM</text>
+  <rect x="780" y="20" width="200" height="190" rx="10" fill="#fff8e8" stroke="#b7791f"/>
+  <text x="880" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#b7791f">R-30iB Plus</text>
+  <text x="880" y="72" text-anchor="middle" font-size="12" fill="#5b6475">UDP 埠 60015（預設）</text>
+  <line x1="220" y1="100" x2="780" y2="100" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+  <line x1="220" y1="160" x2="780" y2="160" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+  <text x="500" y="92" text-anchor="middle" font-size="12" fill="#c53030">命令封包：序號、關節目標 J1~J6、IO 寫入、last-data 旗標</text>
+  <text x="500" y="182" text-anchor="middle" font-size="12" fill="#0f9d58">狀態封包：序號、狀態位元、實際關節角 / 直角座標、馬達電流</text>
+  <circle id="cmdPkt" class="pkt" cx="230" cy="100" r="9" fill="#c53030"/>
+  <circle id="stPkt" class="pkt" cx="770" cy="160" r="9" fill="#0f9d58"/>
+  <text id="cycleTxt" x="500" y="215" text-anchor="middle" font-size="13" fill="#334155">週期 #0</text>
+</svg>
+<div class="ctrl"><button id="cyToggle" class="primary">暫停動畫</button><span style="color:var(--muted);font-size:.9rem">（動畫放慢許多倍；實際每個週期只有幾毫秒，R-30iB Plus 常見為 8 ms，依設定而異）</span></div>
+
+<h3>通訊流程（時序）</h3>
+<table>
+<tr><th>#</th><th>誰 → 誰</th><th>內容</th></tr>
+<tr><td>0</td><td>TP / 控制器</td><td>執行含 <code>IBGN start[*]</code> 的 TP 程式（Intrinsic 文件中提供範例程式），控制器進入「等待外部串流」狀態。</td></tr>
+<tr><td>1</td><td>IPC → 控制器</td><td><b>Start 封包</b>：宣告開始串流。</td></tr>
+<tr><td>2</td><td>控制器 → IPC</td><td><b>狀態封包</b>：回報目前關節角與序號，IPC 以此為起點。</td></tr>
+<tr><td>3</td><td>IPC → 控制器</td><td><b>命令封包</b>（每週期一個）：序號必須接續、目標位置必須在限制內。</td></tr>
+<tr><td>4</td><td colspan="2">步驟 2、3 反覆進行：控制器每週期送一次狀態，IPC 必須在同一週期內回覆命令。</td></tr>
+<tr><td>5</td><td>IPC → 控制器</td><td>最後一筆命令設 <b>last-data 旗標</b>，再送 <b>Stop 封包</b>；TP 程式往下執行到 <code>IBGN end[*]</code>。</td></tr>
+</table>
+<div class="callout danger"><b>為什麼這段要「即時」？</b>
+控制器每個週期都期待一個新命令。如果 IPC 太慢（CPU 忙、網路抖動、經過交換器擁塞），命令遲到或遺失，控制器就會報出通訊/命令逾時或速度、加速度超限的警報並停止。這也是為什麼 Intrinsic 把這段放在 ICON 的即時迴圈中，而不是放在 ROS 2 topic 上傳。</div>
+<div class="callout warn"><b>R912 RMI 是什麼？</b>
+RMI 是 TCP（預設埠 16001）上的 JSON 文字協定，用來做「非即時」的事：初始化、讀狀態、重置警報、送單點移動指令、讀寫暫存器等。Intrinsic 的即時運動主要靠 J519；FANUC 官方 ROS 2 Driver 則兩者並用（RMI 處理管理、J519 處理串流）。</div>
+</section>
+
+<!-- 6 -->
+<section id="s6">
+<h2><span class="num">6</span>ROS 2 怎麼接進來</h2>
+<p class="lead">核心概念：Intrinsic 的 Pub/Sub 本來就跑在 Zenoh 上，ROS 2 換成 <code>rmw_zenoh</code> 之後，兩邊說的是同一種「網路語言」。</p>
+
+<div class="tabs" id="rosTabs">
+  <button class="on" data-t="t1">① 原理</button>
+  <button data-t="t2">② 在電腦上看 Flowstate 的資料</button>
+  <button data-t="t3">③ 把 ROS 節點包成 Service</button>
+  <button data-t="t4">④ Skill 呼叫 ROS</button>
+</div>
+<div class="tabpanel">
+  <div id="t1">
+    <p>一般 ROS 2 預設用 DDS（例如 Fast DDS、Cyclone DDS）溝通。ROS 2 的中介層是可替換的（RMW，ROS Middleware）：把環境變數 <code>RMW_IMPLEMENTATION</code> 設成 <code>rmw_zenoh_cpp</code>，ROS 2 就改用 Zenoh 傳資料。</p>
+    <ul>
+      <li><b>Topic</b> → Zenoh publisher/subscriber</li>
+      <li><b>Service</b> → Zenoh queryable（查詢/回覆）</li>
+      <li><b>Action</b> → 由多個 service + topic 組成，一樣能用</li>
+      <li>rmw_zenoh 需要 Zenoh router（<code>zenohd</code>）在本機或網路上可連到，用來做節點發現。</li>
+    </ul>
+    <p>Intrinsic 在 Flowstate 服務目錄中提供 <b>Flowstate–ROS Bridge</b>（雙向），讓 ROS 2 端看得到 Flowstate 裡的資料（例如相機、夾爪、機器人狀態），也讓 Flowstate 用到 ROS 2 的功能。</p>
+    <div class="callout info"><b>版本</b>Intrinsic 的範例（<code>sdk-ros</code> 倉庫）以 <b>ROS 2 Jazzy</b> 為基準。ROS 端請用相同的 ROS 2 版本與 rmw_zenoh 版本，避免訊息格式不一致。</div>
+  </div>
+  <div id="t2" hidden>
+    <p>在一台可以連到工作站 IPC 的 Ubuntu + ROS 2 Jazzy 電腦上（實際步驟以 Intrinsic「Use ROS tools」文件為準）：</p>
+<pre><span class="c"># 1. 安裝 rmw_zenoh</span>
+sudo apt install ros-jazzy-rmw-zenoh-cpp
+
+<span class="c"># 2. 每個要和 Flowstate 溝通的終端機都要設定（很容易漏！）</span>
+<span class="k">source</span> /opt/ros/jazzy/setup.bash
+<span class="k">export</span> RMW_IMPLEMENTATION=rmw_zenoh_cpp
+
+<span class="c"># 3. 依 Intrinsic 文件設定 Zenoh 連線端點，指向工作站上的 router</span>
+<span class="c">#    （例如透過 ZENOH_CONFIG_OVERRIDE 或設定檔指定 connect endpoint）</span>
+
+<span class="c"># 4. 驗證</span>
+ros2 topic list
+ros2 topic echo /&lt;某個 Flowstate 發布的 topic&gt;
+ros2 service list</pre>
+    <div class="callout warn"><b>看不到任何 topic？</b>先檢查：三個條件——同一個 ROS 2 版本、<code>RMW_IMPLEMENTATION</code> 已設定、Zenoh router 連得到（防火牆、IP、埠）。</div>
+  </div>
+  <div id="t3" hidden>
+    <p>長時間運作、有狀態的 ROS 程式（例如物件辨識節點、AI 推論伺服器）應該包成 Flowstate 的 <b>Service</b>：它會以容器形式部署到工作站上，和其他服務一起被管理。</p>
+<pre><span class="c"># 概念流程（詳細請參考 github.com/intrinsic-ai/sdk-ros）</span>
+git clone https://github.com/intrinsic-ai/sdk-ros
+<span class="c"># 1. 把你的 ROS 2 package 放進 workspace，用 colcon 建置</span>
+<span class="c"># 2. 寫 service manifest（名稱、映像檔、啟動命令、參數）</span>
+<span class="c"># 3. 打包成容器映像 → 用 inctl 安裝到 Solution</span>
+<span class="c"># 4. 在 Flowstate 中新增這個 Service 實例</span></pre>
+    <div class="callout info"><b>為什麼不直接寫成 Skill？</b>Intrinsic 文件建議：大部分 ROS 程式放在 Service，因為 Skill 是<b>無狀態</b>的，每次被呼叫才執行、執行完就結束。Skill 只負責「呼叫 Service 拿結果，然後做動作」。</div>
+  </div>
+  <div id="t4" hidden>
+    <p>Skill 可以在執行期間使用 ROS 的 topic、service、action。下面是概念性的 Python 範例（類別與方法名稱以 sdk-ros 範例為準）：</p>
+<pre><span class="c"># 示意：Skill 呼叫 ROS 2 service 取得物件位姿，再移動手臂</span>
+<span class="k">import</span> rclpy
+<span class="k">from</span> my_interfaces.srv <span class="k">import</span> DetectObject
+
+<span class="k">def</span> execute(request, context):
+    node = rclpy.create_node(<span class="s">"pick_skill"</span>)      <span class="c"># 走 rmw_zenoh</span>
+    cli = node.create_client(DetectObject, <span class="s">"/vision/detect"</span>)
+    cli.wait_for_service(timeout_sec=<span class="s">5.0</span>)
+    fut = cli.call_async(DetectObject.Request(label=<span class="s">"part_a"</span>))
+    rclpy.spin_until_future_complete(node, fut)
+    pose = fut.result().pose
+
+    <span class="c"># 之後交給 Intrinsic 的運動 API / ICON 執行：</span>
+    <span class="c"># ROS 只提供「去哪裡」，「怎麼即時到達」仍由 ICON + HWM 負責</span>
+    move_robot_to(context, pose)</pre>
+  </div>
+</div>
+</section>
+
+<!-- 7 -->
+<section id="s7">
+<h2><span class="num">7</span>兩條路線比較：Intrinsic 原生 vs. 純 ROS 2</h2>
+<p class="lead">S636 讓你的控制器兩條都能走。先弄清楚現在用的是哪一條，除錯時才不會找錯地方。</p>
+<div class="grid2">
+  <div class="card">
+    <h4><span class="tag intr">路線 A</span>Intrinsic Flowstate（你目前的配置）</h4>
+<pre style="margin:6px 0">Flowstate 流程
+  ↓ gRPC
+Skill ──(Zenoh)── ROS 2 節點
+  ↓
+ICON 即時控制
+  ↓
+FANUC HWM
+  ↓ UDP J519
+R-30iB Plus → ER-4iA</pre>
+  </div>
+  <div class="card">
+    <h4><span class="tag ros">路線 B</span>FANUC 官方 ROS 2 Driver</h4>
+<pre style="margin:6px 0">MoveIt 2 / 你的程式
+  ↓ action
+joint_trajectory_controller
+  ↓
+ros2_control
+  ↓
+fanuc_driver 硬體介面
+  ↓ UDP J519 ＋ TCP RMI(R912)
+R-30iB Plus → ER-4iA</pre>
+  </div>
+</div>
+<table>
+<tr><th>項目</th><th>A：Intrinsic</th><th>B：純 ROS 2</th></tr>
+<tr><td>即時控制核心</td><td>ICON</td><td>ros2_control（controller_manager）</td></tr>
+<tr><td>和控制器的協定</td><td>J519 Stream Motion</td><td>J519 ＋ R912 RMI</td></tr>
+<tr><td>ROS 2 的角色</td><td>周邊整合（經 Zenoh / Bridge）</td><td>全部，包含即時控制</td></tr>
+<tr><td>中介軟體</td><td>Zenoh（rmw_zenoh）</td><td>預設 DDS，也可換 Zenoh</td></tr>
+<tr><td>運動規劃</td><td>Intrinsic Motion Planner</td><td>MoveIt 2</td></tr>
+<tr><td>流程編排</td><td>Flowstate 行為樹（圖形化）</td><td>自行撰寫（或 BehaviorTree.CPP）</td></tr>
+<tr><td>OS / ROS 版本</td><td>Intrinsic IPC 映像；ROS 端 Jazzy</td><td>Ubuntu 22.04 + Humble 或 24.04 + Jazzy</td></tr>
+</table>
+<div class="callout danger"><b>不要讓兩條路線同時控制同一台手臂</b>
+J519 同一時間只能有一個串流來源。如果 Flowstate 在控制，就不要再開 <code>fanuc_driver</code>；反之亦然。測試切換時，先停掉另一邊並確認 TP 程式狀態。</div>
+</section>
+
+<!-- 8 -->
+<section id="s8">
+<h2><span class="num">8</span>網路與設定重點</h2>
+<table>
+<tr><th>項目</th><th>建議 / 說明</th></tr>
+<tr><td>控制器網路埠</td><td>Intrinsic 文件指出 FANUC 內部 <b>Port #2 的優先權較高</b>，建議把連到 Intrinsic IPC 的 IP 設在 Port #2（CD38B）。</td></tr>
+<tr><td>拓撲</td><td>IPC ↔ 控制器最好<b>直連</b>或用專用交換器，不要和辦公室網路、相機大量串流共用，避免延遲抖動。</td></tr>
+<tr><td>IP 規劃</td><td>IPC 的機器人網卡與控制器 Port #2 放同一網段，例：IPC <code>192.168.2.10</code>、控制器 <code>192.168.2.20</code>（僅為示例，依現場規劃）。</td></tr>
+<tr><td>埠號</td><td>J519：UDP 60015（預設）；RMI：TCP 16001（預設）；Zenoh：預設 TCP 7447（依 Intrinsic 設定為準）。防火牆需放行。</td></tr>
+<tr><td>Flowstate 硬體模組</td><td>在 Solution 加入 FANUC 硬體模組資產與對應的即時控制服務，於 <code>FanucConfig</code> 填入控制器 IP、負載（payload）設定，並設定要開放的 IO。</td></tr>
+<tr><td>控制器端</td><td>確認 J519（S636）、R650/R651 已安裝；載入 Intrinsic 提供的 TP 程式；檢查 DCS 設定、負載設定與實際末端工具一致。</td></tr>
+<tr><td>ROS 2 端</td><td>所有終端機 <code>export RMW_IMPLEMENTATION=rmw_zenoh_cpp</code>；Zenoh 連線端點指向工作站。</td></tr>
+</table>
+</section>
+
+<!-- 9 -->
+<section id="s9">
+<h2><span class="num">9</span>上線檢查清單</h2>
+<p class="lead">勾選會暫存在這個瀏覽器（localStorage）。</p>
+<div class="progress"><div id="bar"></div></div>
+<div class="checklist" id="check">
+  <label><input type="checkbox"> 控制器軟體版本確認（R-30iB Plus，V9.40P/81 以上為佳）</label>
+  <label><input type="checkbox"> 選項已安裝：S636（含 J519、R912）＋ R650 或 R651</label>
+  <label><input type="checkbox"> Port #2 已設定 IP，IPC 能 ping 到控制器</label>
+  <label><input type="checkbox"> 已載入 Stream Motion 用 TP 程式（IBGN start / IBGN end）</label>
+  <label><input type="checkbox"> 負載（Payload）與工具座標設定正確</label>
+  <label><input type="checkbox"> DCS 安全區域與速度限制已確認</label>
+  <label><input type="checkbox"> Flowstate：已加入 FANUC 硬體模組與即時控制服務，FanucConfig 填妥</label>
+  <label><input type="checkbox"> Flowstate：低速 jog 測試，模擬與實機姿態一致</label>
+  <label><input type="checkbox"> ROS 2 端：RMW_IMPLEMENTATION=rmw_zenoh_cpp，<code>ros2 topic list</code> 看得到 Flowstate 資料</label>
+  <label><input type="checkbox"> 確認沒有其他程式（例如 fanuc_driver）同時連 J519</label>
+</div>
+</section>
+
+<!-- 10 -->
+<section id="s10">
+<h2><span class="num">10</span>常見問題排除</h2>
+<details><summary>手臂動一下就報警停止</summary>
+<p>多半是串流週期跟不上（封包遲到/遺失）或命令超出速度、加速度限制。檢查：IPC 與控制器是否直連、網路是否有其他大流量、Flowstate 中速度/加速度設定是否過高、負載設定是否正確。讀控制器的警報歷史，確認是「通訊」還是「限制」類。</p></details>
+<details><summary>Flowstate 顯示機器人離線 / 連不上</summary>
+<p>確認 IP 設在 Port #2、網段一致、IPC 可 ping；TP 程式是否已啟動並停在 IBGN start；控制器是否在 AUTO 模式並已解除警報；選項 J519、R650/R651 是否存在。</p></details>
+<details><summary>ROS 2 端 <code>ros2 topic list</code> 是空的</summary>
+<p>最常見原因是這個終端機沒有設定 <code>RMW_IMPLEMENTATION=rmw_zenoh_cpp</code>。其次是 Zenoh router 連不到（IP、埠、防火牆），或 ROS 2 版本與 Intrinsic 端不同。</p></details>
+<details><summary>ROS 節點能收到資料，但延遲很大</summary>
+<p>ROS 2 / Zenoh 這一層不是即時通道，適合傳感測、決策結果。不要把「每個週期的伺服命令」放在 ROS topic 上；那是 ICON + HWM 的工作。</p></details>
+<details><summary>想改用純 ROS 2（MoveIt）控制同一台手臂</summary>
+<p>先在 Flowstate 停止對該機器人的控制，再依 FANUC <code>fanuc_driver</code> 文件啟動（需 J519 + R912，S636 已包含）。兩者不可同時串流。</p></details>
+</section>
+
+<!-- 11 -->
+<section id="s11">
+<h2><span class="num">11</span>名詞表與參考資料</h2>
+<table>
+<tr><th>名詞</th><th>說明</th></tr>
+<tr><td>Flowstate</td><td>Intrinsic 的機器人應用開發與部署平台（瀏覽器介面＋工作站執行環境）。</td></tr>
+<tr><td>Solution</td><td>一個完整應用：包含資產、技能、服務、流程。</td></tr>
+<tr><td>Skill</td><td>可重複使用的「能力」，例如移動、夾取；無狀態，被流程呼叫時才執行。</td></tr>
+<tr><td>Service</td><td>長駐執行的程式（容器），可以有狀態；ROS 節點通常包成 Service。</td></tr>
+<tr><td>Executive</td><td>執行行為樹、依序呼叫 Skill 的元件。</td></tr>
+<tr><td>ICON</td><td>Intrinsic 的即時控制框架，負責軌跡與控制迴圈。</td></tr>
+<tr><td>Hardware Module（HWM）</td><td>把 ICON 的通用介面轉成特定廠牌協定的驅動（此處為 FANUC Stream Motion）。</td></tr>
+<tr><td>Zenoh</td><td>Intrinsic 使用的 Pub/Sub 網路協定；ROS 2 可透過 rmw_zenoh 使用。</td></tr>
+<tr><td>RMW</td><td>ROS Middleware，ROS 2 與底層通訊協定（DDS、Zenoh）之間的抽象層。</td></tr>
+<tr><td>J519 Stream Motion</td><td>FANUC 的即時 UDP 串流運動選項。</td></tr>
+<tr><td>R912 RMI</td><td>FANUC Remote Motion Interface，TCP/JSON 的非即時控制介面。</td></tr>
+<tr><td>S636</td><td>FANUC External Control Package，包含 J519 與 R912。</td></tr>
+<tr><td>DCS</td><td>Dual Check Safety，FANUC 控制器內建的安全監控（區域、速度限制）。</td></tr>
+</table>
+
+<h3>參考資料</h3>
+<ul>
+<li><a href="https://flowstate.intrinsic.ai/docs/guides/commission_solution/set_up_robot/fanuc_stream_motion_setup/" target="_blank" rel="noopener">Intrinsic：FANUC Stream Motion setup</a></li>
+<li><a href="https://flowstate.intrinsic.ai/docs/guides/build_with_code/integrate_with_ROS/overview/" target="_blank" rel="noopener">Intrinsic：ROS integration overview</a></li>
+<li><a href="https://flowstate.intrinsic.ai/docs/guides/build_with_code/integrate_with_ROS/use_ros_tools/" target="_blank" rel="noopener">Intrinsic：Use ROS tools</a></li>
+<li><a href="https://flowstate.intrinsic.ai/docs/assets/create_new_assets/create_skills/add_functionality/connect_to_ros/" target="_blank" rel="noopener">Intrinsic：Skill connect to ROS</a></li>
+<li><a href="https://www.intrinsic.ai/blog/posts/building-stronger-connections-between-intrinsic-and-ros" target="_blank" rel="noopener">Intrinsic Blog：Building stronger connections between Intrinsic and ROS</a></li>
+<li><a href="https://intrinsic.ai/blog/posts/accelerating-physical-ai-fanuc-integrates-with-intrinsic-and-flowstate" target="_blank" rel="noopener">Intrinsic Blog：FANUC integrates with Intrinsic and Flowstate</a></li>
+<li><a href="https://fanuc-corporation.github.io/fanuc_driver_doc/main/docs/environment/system_requirements.html" target="_blank" rel="noopener">FANUC ROS 2 Driver：System Requirements</a></li>
+<li><a href="https://fanuc-corporation.github.io/fanuc_driver_doc/main/docs/quick_start/quick_start.html" target="_blank" rel="noopener">FANUC ROS 2 Driver：Quick Start</a></li>
+<li><a href="https://index.ros.org/p/rmw_zenoh_cpp/" target="_blank" rel="noopener">rmw_zenoh_cpp（ROS Index）</a></li>
+</ul>
+<div class="callout warn"><b>關於本文件的準確度</b>
+架構與選項需求整理自上列公開文件。封包欄位、預設埠號、週期時間屬一般性說明，實際值請以你的控制器版本、Intrinsic 版本的官方文件與 FANUC 手冊為準；第 6 節的程式碼為概念示意，API 名稱以 <code>sdk-ros</code> 範例為準。</div>
+</section>
+
+</main>
+</div>
+<footer>Intrinsic × ROS 2 × FANUC ER-4iA / R-30iB Plus / S636 學習筆記</footer>
+
+<script>
+/* architecture detail */
+const info={
+ flowstate:["Flowstate 編輯器","在瀏覽器中建立 Solution：放入機器人、夾爪、相機等資產，用行為樹拖拉流程，設定參數後部署到工作站 IPC。它本身不做即時控制，只是「設計與監看」的入口。"],
+ executive:["Executive","流程的執行引擎。逐一走訪行為樹節點，用 gRPC 呼叫對應 Skill，處理成功/失敗/重試等分支。"],
+ skill:["Skills","可重複使用的動作單元（例如 move_robot、grasp）。無狀態：每次被呼叫時拿參數、做事、回傳結果。可透過 Zenoh 使用 ROS 2 的 topic/service/action 取得外部資料。"],
+ service:["Services","長駐執行的容器化程式，可以有狀態，例如相機驅動、AI 推論、你包裝好的 ROS 2 節點。"],
+ zenoh:["Intrinsic Pub/Sub（Zenoh）","Intrinsic 內部元件交換串流資料的匯流排，底層是 Zenoh 協定。因為 ROS 2 也能用 rmw_zenoh，所以 ROS 2 節點可以直接加入這個網路。API 型的呼叫（例如 Executive 叫 Skill）則多用 gRPC。"],
+ icon:["ICON 即時控制服務","Intrinsic 的即時控制框架。接收 Skill 的運動要求，做軌跡內插與限制檢查，在固定週期的即時迴圈中計算每個週期的關節目標。是「誰在控制手臂」的真正答案。"],
+ hwm:["FANUC 硬體模組（HWM）","ICON 與 FANUC 控制器之間的轉接驅動。把每週期的關節目標包成 Stream Motion 命令封包（UDP），並把控制器的狀態封包轉回 ICON。設定在 FanucConfig（控制器 IP、負載、IO）。"],
+ world:["World / Geometry / Motion Planner","場景模型（機器人、工件、障礙物的 3D 幾何）與運動規劃服務。Skill 用它產生無碰撞路徑後再交給 ICON。"],
+ bridge:["Flowstate–ROS Bridge","Flowstate 服務目錄中的雙向橋接服務，把 Flowstate 的資料（相機、夾爪、狀態等）暴露給 ROS 2，也讓 ROS 2 的介面能被 Flowstate 使用。"],
+ rosnode:["你的 ROS 2 節點","視覺辨識、AI、外部感測器、MES 介接等。可以跑在外部電腦，也可以包成 Flowstate Service 部署在 IPC 上。"],
+ rmw:["rmw_zenoh_cpp","ROS 2 的 Zenoh 中介層實作。設定 RMW_IMPLEMENTATION=rmw_zenoh_cpp 後，ROS 2 的 topic/service/action 都走 Zenoh，與 Intrinsic 互通。需要 Zenoh router 可連線。"],
+ rostools:["ros2 CLI / RViz","用標準 ROS 工具觀察 Flowstate 資料：ros2 topic list/echo、ros2 service call、RViz 視覺化。每個終端機都要設定 rmw_zenoh。"],
+ r30ib:["R-30iB Plus 控制器","執行 TP 程式（IBGN start 等待串流）、接收 J519 命令並驗證速度/加速度/DCS 安全限制，最後驅動伺服。S636 提供 J519（即時串流）與 R912 RMI（TCP 非即時指令）。"],
+ er4ia:["ER-4iA 手臂","6 軸小型機器人。伺服馬達跟隨控制器的位置命令，編碼器回授經控制器在狀態封包中回報給 IPC。"],
+ tp:["教導盒（TP）","手動模式切換、啟動 Stream Motion 用的 TP 程式、急停、清除警報。外部控制前需確認模式與安全狀態。"]
+};
+const detail=document.getElementById('detail');
+document.querySelectorAll('#arch .box').forEach(g=>{
+  g.addEventListener('click',()=>{
+    document.querySelectorAll('#arch .box').forEach(x=>x.classList.remove('sel'));
+    g.classList.add('sel');
+    const [t,d]=info[g.dataset.k];
+    detail.innerHTML='<b>'+t+'</b>'+d;
+  });
+});
+
+/* path stepper */
+const steps=[...document.querySelectorAll('#path .step')];let cur=0;
+function showStep(){steps.forEach((s,i)=>s.classList.toggle('on',i<=cur));document.getElementById('pIdx').textContent='步驟 '+(cur+1)+' / '+steps.length;}
+document.getElementById('pNext').onclick=()=>{cur=Math.min(cur+1,steps.length-1);showStep();};
+document.getElementById('pPrev').onclick=()=>{cur=Math.max(cur-1,0);showStep();};
+document.getElementById('pAll').onclick=()=>{cur=steps.length-1;showStep();};
+showStep();
+
+/* cycle animation */
+const cmd=document.getElementById('cmdPkt'),st=document.getElementById('stPkt'),ct=document.getElementById('cycleTxt');
+let t0=null,run=true,n=0;const P=2200;
+function anim(ts){
+  if(!t0)t0=ts;
+  if(run){
+    const p=((ts-t0)%P)/P;const k=Math.floor((ts-t0)/P);
+    if(k!==n){n=k;ct.textContent='週期 #'+n+'　（實際約數毫秒）';}
+    // status goes first (controller -> IPC), then command (IPC -> controller)
+    if(p<.5){st.setAttribute('cx',770-(540*(p/.5)));st.setAttribute('opacity',1);cmd.setAttribute('opacity',.2);cmd.setAttribute('cx',230);}
+    else{cmd.setAttribute('cx',230+(540*((p-.5)/.5)));cmd.setAttribute('opacity',1);st.setAttribute('opacity',.2);st.setAttribute('cx',770);}
+  }
+  requestAnimationFrame(anim);
+}
+requestAnimationFrame(anim);
+document.getElementById('cyToggle').onclick=e=>{run=!run;e.target.textContent=run?'暫停動畫':'繼續動畫';if(run)t0=performance.now()-n*P;};
+
+/* tabs */
+document.querySelectorAll('#rosTabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#rosTabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  ['t1','t2','t3','t4'].forEach(id=>document.getElementById(id).hidden=(id!==b.dataset.t));
+});
+
+/* checklist */
+const boxes=[...document.querySelectorAll('#check input')];const KEY='intr_fanuc_check';
+let saved=[];try{saved=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(e){}
+boxes.forEach((b,i)=>{b.checked=!!saved[i];b.onchange=upd;});
+function upd(){const v=boxes.map(b=>b.checked);try{localStorage.setItem(KEY,JSON.stringify(v));}catch(e){}
+  document.getElementById('bar').style.width=(v.filter(Boolean).length/v.length*100)+'%';}
+upd();
+
+/* toc highlight */
+const links=[...document.querySelectorAll('#toc a')];
+const obs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(l=>l.classList.toggle('active',l.getAttribute('href')==='#'+e.target.id));}});},{rootMargin:'-30% 0px -60% 0px'});
+document.querySelectorAll('main section').forEach(s=>obs.observe(s));
+</script>
+</body>
+</html>
